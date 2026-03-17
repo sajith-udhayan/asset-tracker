@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Asset Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: linear-gradient(135deg, #74ebd5, #ACB6E5);
+      animation: gradientBG 10s ease infinite;
+      background-size: 400% 400%;
+    }
+
+    @keyframes gradientBG {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    header {
+      background: rgba(44, 62, 80, 0.9);
+      color: white;
+      padding: 20px;
+      text-align: center;
+      font-size: 26px;
+      letter-spacing: 1px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+
+    .container {
+      padding: 20px;
+      max-width: 900px;
+      margin: auto;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.9);
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      margin-bottom: 20px;
+      transition: transform 0.3s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+    }
+
+    input {
+      padding: 10px;
+      margin-right: 10px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      width: 30%;
+      transition: 0.3s;
+    }
+
+    input:focus {
+      border-color: #3498db;
+      box-shadow: 0 0 5px #3498db;
+      outline: none;
+    }
+
+    button {
+      padding: 10px 15px;
+      border: none;
+      border-radius: 5px;
+      background: linear-gradient(45deg, #3498db, #6dd5fa);
+      color: white;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      margin-right: 5px;
+    }
+
+    button:hover {
+      transform: scale(1.05);
+      background: linear-gradient(45deg, #2980b9, #57c1eb);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      overflow: hidden;
+      border-radius: 10px;
+    }
+
+    th, td {
+      padding: 12px;
+      border-bottom: 1px solid #ddd;
+      text-align: left;
+    }
+
+    th {
+      background: #ecf0f1;
+    }
+
+    tr:hover {
+      background: #f1f1f1;
+    }
+
+    .delete-btn {
+      background: linear-gradient(45deg, #e74c3c, #ff6a6a);
+    }
+
+    .delete-btn:hover {
+      background: linear-gradient(45deg, #c0392b, #ff4d4d);
+    }
+
+    .edit-btn {
+      background: linear-gradient(45deg, #27ae60, #6ee7b7);
+    }
+
+  </style>
+</head>
+
+<body>
+
+<header>✨ Asset Tracker Dashboard</header>
+
+<div class="container">
+
+  <div class="card">
+    <h3 id="formTitle">Add Asset</h3>
+    <input type="text" id="name" placeholder="Asset Name">
+    <input type="text" id="type" placeholder="Asset Type">
+    <button onclick="saveAsset()">Save</button>
+  </div>
+
+  <div class="card">
+    <h3>Assets List</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="assetTable"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+
+const API = "http://localhost:8080/assets";
+const username = "admin";
+const password = "admin123";
+
+let editId = null;
+
+function getHeaders() {
+  return {
+    "Authorization": "Basic " + btoa(username + ":" + password),
+    "Content-Type": "application/json"
+  };
+}
+
+function loadAssets() {
+  fetch(API, { headers: getHeaders() })
+    .then(res => res.json())
+    .then(data => {
+      const table = document.getElementById("assetTable");
+      table.innerHTML = "";
+
+      data.forEach(a => {
+        table.innerHTML += `
+          <tr>
+            <td>${a.id}</td>
+            <td>${a.name}</td>
+            <td>${a.type}</td>
+            <td>
+              <button class="edit-btn" onclick="editAsset(${a.id}, '${a.name}', '${a.type}')">Edit</button>
+              <button class="delete-btn" onclick="deleteAsset(${a.id})">Delete</button>
+            </td>
+          </tr>
+        `;
+      });
+    })
+    .catch(() => alert("Backend not reachable"));
+}
+
+function editAsset(id, name, type) {
+  document.getElementById("name").value = name;
+  document.getElementById("type").value = type;
+  document.getElementById("formTitle").innerText = "Edit Asset";
+  editId = id;
+}
+
+function saveAsset() {
+  const name = document.getElementById("name").value;
+  const type = document.getElementById("type").value;
+
+  if (editId) {
+    // UPDATE
+    fetch(API + "/" + editId, {
+      method: "PATCH",
+      headers: getHeaders(),
+      body: JSON.stringify({ name, type })
+    })
+    .then(() => {
+      editId = null;
+      resetForm();
+      loadAssets();
+    });
+  } else {
+    // CREATE
+    fetch(API, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ name, type })
+    })
+    .then(() => {
+      resetForm();
+      loadAssets();
+    });
+  }
+}
+
+function deleteAsset(id) {
+  fetch(API + "/" + id, {
+    method: "DELETE",
+    headers: getHeaders()
+  })
+  .then(() => loadAssets());
+}
+
+function resetForm() {
+  document.getElementById("name").value = "";
+  document.getElementById("type").value = "";
+  document.getElementById("formTitle").innerText = "Add Asset";
+}
+
+loadAssets();
+
+</script>
+
+</body>
+</html>
